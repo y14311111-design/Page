@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة المدرسة</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'Arial', sans-serif;
+    background: linear-gradient(160deg, #0d1b2a 0%, #1b2a3b 60%, #0d2233 100%);
+    color: #ffffff;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 16px;
+    gap: 10px;
+  }
+
+  /* ── شعار المدرسة ── */
+  .logo-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .school-logo {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1a7f5a, #0f4d38);
+    border: 3px solid rgba(255,255,255,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+  }
+
+  .school-name {
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+    color: #e8f4ee;
+    letter-spacing: 0.5px;
+    line-height: 1.3;
+  }
+
+  /* ── فاصل ── */
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(to right, transparent, rgba(255,255,255,0.25), transparent);
+  }
+
+  /* ── الساعة العقارب ── */
+  .clock-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  canvas#analogClock {
+    display: block;
+  }
+
+  .digital-time {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── الحصة ── */
+  .card {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.13);
+    border-radius: 14px;
+    padding: 12px 16px;
+    width: 100%;
+    text-align: center;
+  }
+
+  .card-label {
+    font-size: 11px;
+    color: rgba(255,255,255,0.55);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 4px;
+  }
+
+  .card-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .period-time {
+    font-size: 12px;
+    color: rgba(255,255,255,0.5);
+    margin-top: 2px;
+  }
+
+  /* ── الوقت المتبقي ── */
+  #remaining {
+    font-size: 36px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.6s ease;
+    color: #ffffff;
+  }
+
+  #remaining.warn {
+    color: #ff9500;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  #remaining.danger {
+    color: #ff3b30;
+    animation: pulse 0.8s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  /* ── التواريخ ── */
+  .dates-row {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .dates-row .card {
+    flex: 1;
+  }
+</style>
+</head>
+<body>
+
+<!-- شعار واسم المدرسة -->
+<div class="logo-section">
+  <div class="school-logo">🏫</div>
+  <div class="school-name">مدرسة النور الابتدائية</div>
+</div>
+
+<div class="divider"></div>
+
+<!-- الساعة العقارب -->
+<div class="clock-section">
+  <canvas id="analogClock" width="160" height="160"></canvas>
+  <div class="digital-time" id="digitalTime">00:00:00</div>
+</div>
+
+<div class="divider"></div>
+
+<!-- الحصة الحالية -->
+<div class="card">
+  <div class="card-label">الحصة الحالية</div>
+  <div class="card-value" id="periodName">—</div>
+  <div class="period-time" id="periodTime"></div>
+</div>
+
+<!-- الوقت المتبقي -->
+<div class="card">
+  <div class="card-label">الوقت المتبقي</div>
+  <div id="remaining">--:--</div>
+</div>
+
+<!-- التواريخ -->
+<div class="dates-row">
+  <div class="card">
+    <div class="card-label">التاريخ الهجري</div>
+    <div class="card-value" id="hijriDate">—</div>
+  </div>
+  <div class="card">
+    <div class="card-label">التاريخ الميلادي</div>
+    <div class="card-value" id="gregorianDate">—</div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+//  جدول الحصص  — عدّله حسب مدرستك
+// ══════════════════════════════════════
+const schedule = [
+  { name: "الطابور",      start: "07:00", end: "07:20" },
+  { name: "الحصة الأولى", start: "07:20", end: "08:00" },
+  { name: "الفسحة",       start: "08:00", end: "08:15" },
+  { name: "الحصة الثانية",start: "08:15", end: "08:55" },
+  { name: "الحصة الثالثة",start: "08:55", end: "09:35" },
+  { name: "الفسحة الكبرى",start: "09:35", end: "10:05" },
+  { name: "الحصة الرابعة",start: "10:05", end: "10:45" },
+  { name: "الحصة الخامسة",start: "10:45", end: "11:25" },
+  { name: "الحصة السادسة",start: "11:25", end: "12:05" },
+  { name: "انتهاء الدوام", start: "12:05", end: "23:59" },
+];
+
+function toMinutes(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function nowMinutes() {
+  const n = new Date();
+  return n.getHours() * 60 + n.getMinutes();
+}
+
+function getCurrentPeriod(now) {
+  for (const p of schedule) {
+    const s = toMinutes(p.start), e = toMinutes(p.end);
+    if (now >= s && now < e) return p;
+  }
+  return null;
+}
+
+// ── ساعة عقارب ──
+function drawAnalogClock(canvas) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2, r = W / 2 - 6;
+  const now = new Date();
+  const sec = now.getSeconds(), min = now.getMinutes(), hr = now.getHours() % 12;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // خلفية دائرية
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+  ctx.fillStyle = "rgba(255,255,255,0.07)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.25)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // علامات الساعات
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * 2 * Math.PI - Math.PI / 2;
+    const isMajor = i % 3 === 0;
+    const r1 = r - (isMajor ? 12 : 7);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2));
+    ctx.strokeStyle = isMajor ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.35)";
+    ctx.lineWidth = isMajor ? 2 : 1;
+    ctx.stroke();
+  }
+
+  // عقرب الساعة
+  function drawHand(angle, length, width, color) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(angle) * length, cy + Math.sin(angle) * length);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.stroke();
+  }
+
+  const hrAngle  = ((hr + min / 60) / 12) * 2 * Math.PI - Math.PI / 2;
+  const minAngle = ((min + sec / 60) / 60) * 2 * Math.PI - Math.PI / 2;
+  const secAngle = (sec / 60) * 2 * Math.PI - Math.PI / 2;
+
+  drawHand(hrAngle,  r * 0.50, 4, "#ffffff");
+  drawHand(minAngle, r * 0.70, 2.5, "#e0e0e0");
+  drawHand(secAngle, r * 0.80, 1.5, "#ff9500");
+
+  // مركز
+  ctx.beginPath();
+  ctx.arc(cx, cy, 4, 0, 2 * Math.PI);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+}
+
+// ── الرقمية ──
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+function updateDigitalTime() {
+  const n = new Date();
+  document.getElementById("digitalTime").textContent =
+    `${pad2(n.getHours())}:${pad2(n.getMinutes())}:${pad2(n.getSeconds())}`;
+}
+
+// ── الحصة والوقت المتبقي ──
+function updatePeriod() {
+  const now = nowMinutes();
+  const period = getCurrentPeriod(now);
+  const remEl = document.getElementById("remaining");
+
+  if (!period) {
+    document.getElementById("periodName").textContent = "لا توجد حصة";
+    document.getElementById("periodTime").textContent = "";
+    remEl.textContent = "--:--";
+    remEl.className = "";
+    return;
+  }
+
+  document.getElementById("periodName").textContent = period.name;
+  document.getElementById("periodTime").textContent =
+    `${period.start} – ${period.end}`;
+
+  const endMin = toMinutes(period.end);
+  const remaining = endMin - now;
+  const remSec = remaining * 60 - new Date().getSeconds();
+  const dispMin = Math.floor(remSec / 60);
+  const dispSec = remSec % 60;
+
+  if (remSec <= 0) {
+    remEl.textContent = "00:00";
+    remEl.className = "danger";
+  } else {
+    remEl.textContent = `${pad2(dispMin)}:${pad2(dispSec)}`;
+    if (dispMin < 1) {
+      remEl.className = "danger";
+    } else if (dispMin < 5) {
+      remEl.className = "warn";
+    } else {
+      remEl.className = "";
+    }
+  }
+}
+
+// ── التاريخ الهجري ──
+function updateDates() {
+  const now = new Date();
+
+  // ميلادي
+  document.getElementById("gregorianDate").textContent =
+    now.toLocaleDateString("ar-SA", { day: "numeric", month: "long", year: "numeric" });
+
+  // هجري
+  document.getElementById("hijriDate").textContent =
+    now.toLocaleDateString("ar-SA-u-ca-islamic", { day: "numeric", month: "long", year: "numeric" });
+}
+
+// ── تشغيل كل شيء ──
+const canvas = document.getElementById("analogClock");
+
+function tick() {
+  drawAnalogClock(canvas);
+  updateDigitalTime();
+  updatePeriod();
+}
+
+// التواريخ تتحدث كل دقيقة
+updateDates();
+setInterval(updateDates, 60000);
+
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
